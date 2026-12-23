@@ -2,6 +2,14 @@
 
 **Control a remote browser from your phone.** Open one link, then tap, scroll and type in a real Chromium browser running on your server.
 
+Tell your agent (Claude, Codex, or any other running on a cloud computer or virtual machine):
+
+```text
+Install https://github.com/philipposk/phone-browser-window, follow its SKILL.md, and send me the link so I can sign in from my phone.
+```
+
+The agent installs it and makes the link. You open the link on your phone and sign in. That's all you do.
+
 It is made for AI agents and browser automation that get stuck at a login. You sign in yourself, including the 2FA code, on the site's real page. The agent then carries on in the same session and never needs to be given your password.
 
 <img src="docs/phone.png" alt="A sign-in page from a server's browser shown on a phone, with a bar for typing at the top" width="300">
@@ -11,17 +19,9 @@ It is made for AI agents and browser automation that get stuck at a login. You s
 - **One link, one device.** The first device to open the link gets it, and all others are refused.
 - **Same session for the agent.** It connects over the Chrome DevTools Protocol.
 
-## Give it to your agent
+## How the agent runs it
 
-It works with any agent that can run commands on its own cloud computer, container or virtual machine: Claude Code, Codex, Cursor and others. Tell it:
-
-> Use https://github.com/philipposk/phone-browser-window so I can sign in from my phone. Follow its SKILL.md.
-
-The agent installs it, starts it and sends you a link. You open the link on your phone and sign in, and the agent continues. The machine needs a public HTTPS address.
-
-The agent's instructions are in [SKILL.md](skills/phone-browser-window/SKILL.md).
-
-## Run it yourself
+The full steps for agents are in [SKILL.md](skills/phone-browser-window/SKILL.md). The machine needs a public HTTPS address. In short, or to run it by hand:
 
 ```sh
 npm install
