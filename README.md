@@ -11,7 +11,17 @@ It is made for AI agents and browser automation that get stuck at a login. You s
 - **One link, one device.** The first device to open the link gets it, and all others are refused.
 - **Same session for the agent.** It connects over the Chrome DevTools Protocol.
 
-## Run it
+## Give it to your agent
+
+It works with any agent that can run commands on its own cloud computer, container or virtual machine: Claude Code, Codex, Cursor and others. Tell it:
+
+> Use https://github.com/philipposk/phone-browser-window so I can sign in from my phone. Follow its SKILL.md.
+
+The agent installs it, starts it and sends you a link. You open the link on your phone and sign in, and the agent continues. The machine needs a public HTTPS address.
+
+The agent's instructions are in [SKILL.md](skills/phone-browser-window/SKILL.md).
+
+## Run it yourself
 
 ```sh
 npm install
