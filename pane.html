@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"
+  /><title>Browser window</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #111;
+      color: #eee;
+      font: 16px system-ui;
+      overscroll-behavior: none;
+    }
+    #bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px;
+      background: #222;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    #k {
+      flex: 1;
+      min-width: 0;
+      font-size: 16px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 2px solid #4a9eff;
+      background: #fff;
+      color: #111;
+    }
+    button {
+      font-size: 15px;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 10px;
+      background: #444;
+      color: #fff;
+    }
+    #s {
+      display: block;
+      width: 100%;
+      aspect-ratio: 390/600;
+      background: #fff;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #m {
+      padding: 8px 12px;
+      font-size: 14px;
+      color: #bbb;
+    }
+  </style>
+  <div id="bar">
+    <input
+      id="k"
+      placeholder="Tap here to type"
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="none"
+      spellcheck="false"
+      enterkeyhint="go"
+      aria-label="Type into the page"
+    /><button id="t">Next</button><button id="b">Back</button>
+  </div>
+  <canvas id="s" width="780" height="1200" aria-label="Browser screen"></canvas>
+  <div id="m">Connecting…</div>
+  <script>
+    const $ = (i) => document.getElementById(i),
+      c = $('s'),
+      g = c.getContext('2d'),
+      k = $('k'),
+      m = $('m');
+    let ws;
+    const send = (o) => {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
+    };
+    async function go() {
+      const t = location.hash.slice(1);
+      const r = await fetch('/claim', { method: 'POST', body: t }).catch(() => null);
+      if (!r) return setTimeout(go, 2000);
+      if (!r.ok) {
+        m.textContent = 'This link has already been used on another device, or it has expired.';
+        return;
+      }
+      if (t) history.replaceState(null, '', '/');
+      open_();
+    }
+    function open_() {
+      ws = new WebSocket('wss://' + location.host + '/w');
+      if (location.protocol === 'http:') ws = new WebSocket('ws://' + location.host + '/w');
+      ws.binaryType = 'blob';
+      ws.onopen = () => (m.textContent = 'Tap a box in the page, then tap the white bar on top to type.');
+      ws.onmessage = async (e) => {
+        try {
+          const b = await createImageBitmap(e.data);
+          g.drawImage(b, 0, 0, c.width, c.height);
+          b.close();
+        } catch {}
+      };
+      ws.onclose = () => {
+        m.textContent = 'Reconnecting…';
+        setTimeout(open_, 1500);
+      };
+    }
+    const P = (e) => {
+      const r = c.getBoundingClientRect();
+      return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    };
+    let d = null;
+    c.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      c.setPointerCapture(e.pointerId);
+      d = { y: e.clientY, ly: e.clientY, mv: false, p: P(e) };
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (!d) return;
+      if (Math.abs(e.clientY - d.y) > 8) d.mv = true;
+      if (d.mv) {
+        send({ t: 'scroll', ...d.p, dy: ((d.ly - e.clientY) * 390) / c.clientWidth });
+        d.ly = e.clientY;
+      }
+    });
+    c.addEventListener('pointerup', (e) => {
+      if (d && !d.mv) send({ t: 'tap', ...d.p });
+      d = null;
+    });
+    c.addEventListener('pointercancel', () => (d = null));
+    // each character goes straight to the page; the bar is emptied at once
+    const Z = '\u200b';
+    const reset = () => {
+      k.value = Z;
+      k.setSelectionRange(1, 1);
+    };
+    k.addEventListener('focus', reset);
+    k.addEventListener('blur', () => (k.value = ''));
+    let comp = false;
+    k.addEventListener('compositionstart', () => (comp = true));
+    k.addEventListener('compositionend', () => {
+      comp = false;
+      flush();
+    });
+    function flush() {
+      if (comp) return;
+      const v = k.value;
+      if (v === '') send({ t: 'key', k: 'Backspace' });
+      else {
+        const s = v.split(Z).join('');
+        if (s) send({ t: 'text', s });
+      }
+      reset();
+    }
+    k.addEventListener('input', flush);
+    k.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        send({ t: 'key', k: 'Enter' });
+      }
+    });
+    $('t').onclick = () => send({ t: 'key', k: 'Tab' });
+    $('b').onclick = () => send({ t: 'back' });
+    go();
+  </script>
+</html>

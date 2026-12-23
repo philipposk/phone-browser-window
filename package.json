@@ -1,0 +1,34 @@
+{
+  "name": "phone-browser-window",
+  "version": "0.1.0",
+  "description": "Control a remote browser from your phone: sign in, pass 2FA and take over for an AI agent. Self-hosted, built on Playwright.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/phone.test.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.56.0",
+    "ws": "^8.18.3"
+  },
+  "keywords": [
+    "remote-browser",
+    "human-in-the-loop",
+    "ai-agents",
+    "browser-automation",
+    "playwright",
+    "2fa",
+    "login",
+    "live-view",
+    "mobile",
+    "chromium"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/philipposk/phone-browser-window.git"
+  }
+}
