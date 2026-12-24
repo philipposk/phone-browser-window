@@ -15,21 +15,32 @@ It is made for AI agents and browser automation that get stuck at a login. You s
 <img src="docs/phone.png" alt="A sign-in page from a server's browser shown on a phone, with a bar for typing at the top" width="300">
 
 - **Works with the phone keyboard.** Nothing to install on the phone.
-- **Self-hosted.** No account or paid service. Two small files, using Playwright and `ws`.
+- **Free by default.** The browser runs on the machine your agent already has. The phone reaches it through a free Supabase project, end-to-end encrypted.
 - **One link, one device.** The first device to open the link gets it, and all others are refused.
 - **Same session for the agent.** It connects over the Chrome DevTools Protocol.
 
 ## How the agent runs it
 
-The full steps for agents are in [SKILL.md](skills/phone-browser-window/SKILL.md). The machine needs a public HTTPS address. In short, or to run it by hand:
+The full steps for agents are in [SKILL.md](skills/phone-browser-window/SKILL.md). There are two ways to connect the phone.
+
+### Default: the free link
+
+Works on any machine that can reach the internet, even one with no public address. The phone and the browser meet on a [Supabase](https://supabase.com) Realtime channel. You need the address and the *publishable* key of a Supabase project; one on the free plan is enough. No tables are made and nothing is stored.
 
 ```sh
 npm install
 npx playwright-core install chromium-headless-shell
+export RELAY_URL=https://YOUR-PROJECT.supabase.co RELAY_KEY=your-publishable-key
 START=https://example.com TICKET=$(openssl rand -hex 24) npm start
 ```
 
-Put it behind HTTPS (any host that gives you an HTTPS address, or a tunnel), then open `https://your-address/#TICKET` on the phone. Safari only keeps the sign-in cookie over HTTPS.
+It prints a line that starts with `link`. Open that link on the phone.
+
+### Backup: a machine with a public address, such as Vercel Sandbox
+
+Leave out `RELAY_URL` and `RELAY_KEY`, put port 8080 behind HTTPS, and open `https://your-address/#TICKET` on the phone. Safari only keeps the sign-in cookie over HTTPS. [Vercel Sandbox](https://vercel.com/docs/sandbox) gives you such an address.
+
+> **Warning: Vercel can cost money.** On a paid Vercel team, sandbox time is billed. The free Hobby plan has its own limits, such as 45 minutes per session. Check [the current prices](https://vercel.com/docs/sandbox/pricing) first, and delete the sandbox when you are done.
 
 On the phone: tap a box in the page, then tap the white bar at the top and type. **Next** moves to the next box and **Back** goes back one page.
 
@@ -37,7 +48,10 @@ On the phone: tap a box in the page, then tap the white bar at the top and type.
 | --- | --- |
 | `TICKET` | Secret in the link, at least 24 characters. Required. |
 | `START` | First page to open. |
-| `PORT` | Default 8080. |
+| `RELAY_URL`, `RELAY_KEY` | Address and publishable key of a Supabase project. Set both for the free link. |
+| `MINUTES` | How long the free link stays open. Default 60. |
+| `PAGE` | Address of your own copy of `pane.html`, if you don't want to use the one on this project's GitHub Pages. |
+| `PORT` | For the backup way. Default 8080. |
 | `CHROME` | Path to a Chromium or headless shell, if not the installed one. |
 | `PROFILE` | Folder for the browser profile. Delete it when done. |
 
@@ -57,6 +71,7 @@ console.log(await page.title());
 
 - The link works on the first device that opens it. Every other device is refused.
 - The secret is after the `#`, so it is not part of the page request or the server's logs.
+- With the free link, everything between the phone and the browser is encrypted with keys that only the two of them have. Supabase passes it on but cannot read it.
 - What you type is passed to the page and is not logged or stored. Pictures of the page stay in memory and are only taken while a phone is connected.
 - **Whoever runs the server can control the browser and could read what you type.** Only use a server you trust, and delete it and its profile afterwards.
 - Chromium runs with `--no-sandbox`, so run it in a throwaway container or virtual machine, never on your own computer.
@@ -64,7 +79,7 @@ console.log(await page.title());
 
 ## Limits
 
-- Tested in Chromium with iPhone emulation, not yet on a real iPhone.
+- Used on a real iPhone, with both ways to connect. Not yet tried on a real Android phone.
 - One user, one visible page, no sound, no file upload.
 - Some sites refuse sign-ins from servers.
 
