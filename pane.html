@@ -81,15 +81,26 @@
       k = $('k'),
       m = $('m');
     let ws;
-    const send = (o) => {
+    let send = (o) => {
       if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
     };
+    const HINT = 'Tap a box in the page, then tap the white bar on top to type.';
+    const USED = 'This link has already been used on another device, or it has expired.';
+    async function draw(blob) {
+      try {
+        const b = await createImageBitmap(blob);
+        g.drawImage(b, 0, 0, c.width, c.height);
+        b.close();
+      } catch {}
+    }
     async function go() {
+      const h = new URLSearchParams(location.hash.slice(1));
+      if (h.get('r') || sessionStorage.pbw) return viaRelay(h);
       const t = location.hash.slice(1);
       const r = await fetch('/claim', { method: 'POST', body: t }).catch(() => null);
       if (!r) return setTimeout(go, 2000);
       if (!r.ok) {
-        m.textContent = 'This link has already been used on another device, or it has expired.';
+        m.textContent = USED;
         return;
       }
       if (t) history.replaceState(null, '', '/');
@@ -99,18 +110,111 @@
       ws = new WebSocket('wss://' + location.host + '/w');
       if (location.protocol === 'http:') ws = new WebSocket('ws://' + location.host + '/w');
       ws.binaryType = 'blob';
-      ws.onopen = () => (m.textContent = 'Tap a box in the page, then tap the white bar on top to type.');
-      ws.onmessage = async (e) => {
-        try {
-          const b = await createImageBitmap(e.data);
-          g.drawImage(b, 0, 0, c.width, c.height);
-          b.close();
-        } catch {}
-      };
+      ws.onopen = () => (m.textContent = HINT);
+      ws.onmessage = (e) => draw(e.data);
       ws.onclose = () => {
         m.textContent = 'Reconnecting…';
         setTimeout(open_, 1500);
       };
+    }
+    // Free link: both sides meet on a Supabase Realtime channel. Only this phone and the browser hold the keys.
+    async function viaRelay(h) {
+      const S = crypto.subtle,
+        te = new TextEncoder(),
+        EC = { name: 'ECDH', namedCurve: 'P-256' };
+      const b64 = (u) => {
+        let s = '';
+        for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192));
+        return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      };
+      const un = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0));
+      // kept for this tab only, so a reload does not lose the window
+      let st;
+      if (h.get('r')) {
+        const kp = await S.generateKey(EC, true, ['deriveBits']);
+        st = { r: h.get('r'), k: h.get('k'), t: h.get('t'), pub: b64(new Uint8Array(await S.exportKey('raw', kp.publicKey))), jwk: await S.exportKey('jwk', kp.privateKey) };
+        sessionStorage.pbw = JSON.stringify(st);
+        history.replaceState(null, '', location.pathname);
+      } else st = JSON.parse(sessionStorage.pbw);
+      const priv = await S.importKey('jwk', st.jwk, EC, false, ['deriveBits']);
+      const mk = await S.importKey('raw', te.encode(st.t), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+      const id = [...new Uint8Array(await S.digest('SHA-256', te.encode('channel:' + st.t)))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 40);
+      const topic = 'realtime:pbw-' + id;
+      const iv = (n) => {
+        const b = new Uint8Array(12);
+        new DataView(b.buffer).setUint32(8, n);
+        return b;
+      };
+      let ses = null,
+        n = '',
+        ref = 1,
+        dead = false,
+        out = Promise.resolve();
+      const push = (event, payload, t = topic) => {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ topic: t, event, payload, ref: String(ref++) }));
+      };
+      const cast = (event, payload) => push('broadcast', { type: 'broadcast', event, payload });
+      const hello = async () => {
+        ses = null;
+        n = b64(crypto.getRandomValues(new Uint8Array(16)));
+        const mac = b64(new Uint8Array(await S.sign('HMAC', mk, te.encode(`phone|${st.pub}|${n}`))));
+        cast('hello', { pub: st.pub, n, mac });
+      };
+      const okMac = (p, s) => S.verify('HMAC', mk, un(p.mac), te.encode(s));
+      send = (o) => {
+        out = out
+          .then(async () => {
+            const s = ses;
+            if (!s) return;
+            const i = ++s.sent;
+            cast('in', { c: i, d: b64(new Uint8Array(await S.encrypt({ name: 'AES-GCM', iv: iv(i) }, s.out, te.encode(JSON.stringify(o))))) });
+          })
+          .catch(() => {});
+      };
+      async function got({ event, payload: p }) {
+        if (event === 'no' && p.pub === st.pub && (await okMac(p, `no|${st.pub}|${n}`))) {
+          dead = true;
+          sessionStorage.removeItem('pbw');
+          m.textContent = USED;
+          ws.close();
+        }
+        if (event === 'hi' && !ses && (await okMac(p, `browser|${p.pub}|${p.n}|${st.pub}|${n}`))) {
+          const pub = await S.importKey('raw', un(p.pub), EC, false, []);
+          const ikm = await S.importKey('raw', await S.deriveBits({ name: 'ECDH', public: pub }, priv, 256), 'HKDF', false, ['deriveKey']);
+          const key = (dir, use) => S.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode(st.t + n + p.n), info: te.encode(dir) }, ikm, { name: 'AES-GCM', length: 256 }, false, [use]);
+          ses = { out: await key('to-browser', 'encrypt'), in: await key('to-phone', 'decrypt'), sent: 0, got: 0, at: Date.now() };
+          m.textContent = HINT;
+        }
+        if (event === 'pic' && ses && p.c > ses.got) {
+          const f = await S.decrypt({ name: 'AES-GCM', iv: iv(p.c) }, ses.in, un(p.d));
+          ses.got = p.c;
+          await draw(new Blob([f], { type: 'image/jpeg' }));
+          send({ t: 'ok' });
+        }
+      }
+      let inn = Promise.resolve();
+      (function connect() {
+        ws = new WebSocket(st.r.replace(/^http/, 'ws').replace(/\/$/, '') + '/realtime/v1/websocket?vsn=1.0.0&apikey=' + encodeURIComponent(st.k));
+        ws.onopen = () => push('phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, private: false } });
+        ws.onmessage = (e) => {
+          const d = JSON.parse(e.data);
+          if (d.topic !== topic) return;
+          if (d.event === 'phx_reply' && d.payload.status === 'ok' && !ses) hello();
+          if (d.event === 'broadcast') inn = inn.then(() => got(d.payload)).catch(() => {});
+        };
+        const beat = setInterval(() => {
+          push('heartbeat', {}, 'phoenix');
+          if (ses) send({ t: 'ping' });
+          else hello();
+        }, 10000);
+        ws.onclose = () => {
+          clearInterval(beat);
+          if (dead) return;
+          m.textContent = 'Reconnecting…';
+          ses = null;
+          setTimeout(connect, 1500);
+        };
+      })();
     }
     const P = (e) => {
       const r = c.getBoundingClientRect();
