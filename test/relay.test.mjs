@@ -86,6 +86,7 @@ try {
   const other = await (await phone.newContext()).newPage();
   await other.goto(link);
   await other.getByText('already been used').waitFor();
+  for (const selector of ['#k', '#t', '#b']) assert.equal(await other.locator(selector).isEnabled(), false);
   const wrong = await (await phone.newContext()).newPage();
   await wrong.goto(link.replace(ticket, crypto.randomBytes(24).toString('hex')));
   await wrong.waitForTimeout(1500);
