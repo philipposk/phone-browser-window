@@ -31,6 +31,8 @@ You run a browser on your own machine and send the user one link. They sign in o
    START=https://site-to-sign-in-to.example PROFILE=/tmp/pbw npm start
    ```
 
+   If you kept a `PROFILE` folder from an earlier sign-in, start with that one. Once the server prints `ready`, connect as in step 5. If the user is still signed in, skip steps 3 and 4.
+
    Wait until it prints `link …` and then `ready`. Never use a secret or service-role key as `RELAY_KEY`: it is part of the link.
 
 3. Do not open the link yourself: the first device that opens it is the only one that can use it.
@@ -45,13 +47,13 @@ You run a browser on your own machine and send the user one link. They sign in o
    const page = browser.contexts()[0].pages()[0];
    ```
 
-6. Do only what the user asked for. Then ask whether to stay signed in, unless they already told you. To stay signed in, stop the server and keep the `PROFILE` folder: next time, start with the same folder and check whether you are still signed in before you send a link. Otherwise sign out on the site, stop the server and delete the folder.
+6. Do only what the user asked for. Then ask whether to stay signed in, unless they already told you. To stay signed in, stop the server and keep the `PROFILE` folder for next time. Otherwise sign out on the site, stop the server and delete the folder.
 
 ## Backup: Vercel
 
 Use this only when the free link can't be used, and **ask the user first: Vercel can cost them money**. On a paid Vercel team, sandbox time is billed. The free Hobby plan may cover it, with its own limits. Check https://vercel.com/docs/sandbox/pricing and tell them the likely cost.
 
-Run the same steps inside a Vercel Sandbox (or any machine with a public HTTPS address) with port 8080 open and without `RELAY_URL` and `RELAY_KEY`. Check that the public address answers with status 200, then send `https://PUBLIC-ADDRESS/#TICKET`. Delete the sandbox as soon as you are done.
+Run the same steps inside a Vercel Sandbox (or any machine with a public HTTPS address) with port 8080 open and without `RELAY_URL` and `RELAY_KEY`. Check that the public address answers with status 200, then send `https://PUBLIC-ADDRESS/#TICKET`. Delete the sandbox as soon as you are done. That deletes the profile too, so tell the user they will have to sign in again next time.
 
 ## Rules
 

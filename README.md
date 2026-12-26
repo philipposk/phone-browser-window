@@ -53,7 +53,7 @@ On the phone: tap a box in the page, then tap the white bar at the top and type.
 | `PAGE` | Address of your own copy of `pane.html`, if you don't want to use the one on this project's GitHub Pages. |
 | `PORT` | For the backup way. Default 8080. |
 | `CHROME` | Path to a Chromium or headless shell, if not the installed one. |
-| `PROFILE` | Folder for the browser profile. It keeps the sign-in: start again with the same folder to stay signed in, or delete it to end that. |
+| `PROFILE` | Folder for the browser profile. It keeps the sign-in: start again with the same folder to stay signed in. To end it, sign out on the site, stop the server, then delete the folder. |
 
 ## Let the agent continue
 
