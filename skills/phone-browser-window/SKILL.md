@@ -45,7 +45,7 @@ You run a browser on your own machine and send the user one link. They sign in o
    const page = browser.contexts()[0].pages()[0];
    ```
 
-6. Do only what the user asked for. Then sign out on the site, stop the server and delete the `PROFILE` folder.
+6. Do only what the user asked for. Then ask whether to stay signed in, unless they already told you. To stay signed in, stop the server and keep the `PROFILE` folder: next time, start with the same folder and check whether you are still signed in before you send a link. Otherwise sign out on the site, stop the server and delete the folder.
 
 ## Backup: Vercel
 

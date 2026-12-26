@@ -53,7 +53,7 @@ On the phone: tap a box in the page, then tap the white bar at the top and type.
 | `PAGE` | Address of your own copy of `pane.html`, if you don't want to use the one on this project's GitHub Pages. |
 | `PORT` | For the backup way. Default 8080. |
 | `CHROME` | Path to a Chromium or headless shell, if not the installed one. |
-| `PROFILE` | Folder for the browser profile. Delete it when done. |
+| `PROFILE` | Folder for the browser profile. It keeps the sign-in: start again with the same folder to stay signed in, or delete it to end that. |
 
 ## Let the agent continue
 
@@ -73,7 +73,7 @@ console.log(await page.title());
 - The secret is after the `#`, so it is not part of the page request or the server's logs.
 - With the free link, everything between the phone and the browser is encrypted with keys that only the two of them have. Supabase passes it on but cannot read it.
 - What you type is passed to the page and is not logged or stored. Pictures of the page stay in memory and are only taken while a phone is connected.
-- **Whoever runs the server can control the browser and could read what you type.** Only use a server you trust, and delete it and its profile afterwards.
+- **Whoever runs the server can control the browser and could read what you type.** Only use a server you trust. The profile folder holds the sign-in, so treat it like a password, and delete it when you no longer need it.
 - Chromium runs with `--no-sandbox`, so run it in a throwaway container or virtual machine, never on your own computer.
 - Port 9222 gives full control of the browser. It listens on the machine itself only. Do not expose it.
 
