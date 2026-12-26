@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test/phone.test.mjs && node test/relay.test.mjs"
+    "test": "node test/phone.test.mjs && node test/relay.test.mjs && node test/pane-readiness.test.mjs"
   },
   "dependencies": {
     "https-proxy-agent": "^9.1.0",

@@ -54,6 +54,8 @@
       user-select: none;
       -webkit-touch-callout: none;
     }
+    #bar :disabled { opacity: .54; }
+    #s[inert] { pointer-events: none; opacity: .55; }
     #m {
       padding: 8px 12px;
       font-size: 14px;
@@ -62,7 +64,7 @@
   </style>
   <div id="bar">
     <input
-      id="k"
+      id="k" disabled
       placeholder="Tap here to type"
       autocomplete="off"
       autocorrect="off"
@@ -70,10 +72,10 @@
       spellcheck="false"
       enterkeyhint="go"
       aria-label="Type into the page"
-    /><button id="t">Next</button><button id="b">Back</button>
+    /><button id="t" disabled>Next</button><button id="b" disabled>Back</button>
   </div>
-  <canvas id="s" width="780" height="1200" aria-label="Browser screen"></canvas>
-  <div id="m">Connecting…</div>
+  <div id="m" role="status">Connecting… Controls will unlock when ready.</div>
+  <canvas id="s" width="780" height="1200" aria-label="Browser screen" inert></canvas>
   <script>
     const $ = (i) => document.getElementById(i),
       c = $('s'),
@@ -86,6 +88,16 @@
     };
     const HINT = 'Tap a box in the page, then tap the white bar on top to type.';
     const USED = 'This link has already been used on another device, or it has expired.';
+    function setControls(ready, message) {
+      for (const control of [k, $('t'), $('b')]) control.disabled = !ready;
+      c.inert = !ready;
+      if (!ready) {
+        d = null;
+        comp = false;
+        k.value = '';
+      }
+      m.textContent = message;
+    }
     async function draw(blob) {
       try {
         const b = await createImageBitmap(blob);
@@ -100,20 +112,19 @@
       const r = await fetch('/claim', { method: 'POST', body: t }).catch(() => null);
       if (!r) return setTimeout(go, 2000);
       if (!r.ok) {
-        m.textContent = USED;
+        setControls(false, USED);
         return;
       }
       if (t) history.replaceState(null, '', '/');
       open_();
     }
     function open_() {
-      ws = new WebSocket('wss://' + location.host + '/w');
-      if (location.protocol === 'http:') ws = new WebSocket('ws://' + location.host + '/w');
+      ws = new WebSocket((location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/w');
       ws.binaryType = 'blob';
-      ws.onopen = () => (m.textContent = HINT);
+      ws.onopen = () => setControls(true, HINT);
       ws.onmessage = (e) => draw(e.data);
       ws.onclose = () => {
-        m.textContent = 'Reconnecting…';
+        setControls(false, 'Reconnecting… Wait before typing.');
         setTimeout(open_, 1500);
       };
     }
@@ -175,7 +186,7 @@
         if (event === 'no' && p.pub === st.pub && (await okMac(p, `no|${st.pub}|${n}`))) {
           dead = true;
           sessionStorage.removeItem('pbw');
-          m.textContent = USED;
+          setControls(false, USED);
           ws.close();
         }
         if (event === 'hi' && !ses && (await okMac(p, `browser|${p.pub}|${p.n}|${st.pub}|${n}`))) {
@@ -183,7 +194,7 @@
           const ikm = await S.importKey('raw', await S.deriveBits({ name: 'ECDH', public: pub }, priv, 256), 'HKDF', false, ['deriveKey']);
           const key = (dir, use) => S.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode(st.t + n + p.n), info: te.encode(dir) }, ikm, { name: 'AES-GCM', length: 256 }, false, [use]);
           ses = { out: await key('to-browser', 'encrypt'), in: await key('to-phone', 'decrypt'), sent: 0, got: 0, at: Date.now() };
-          m.textContent = HINT;
+          setControls(true, HINT);
         }
         if (event === 'pic' && ses && p.c > ses.got) {
           const f = await S.decrypt({ name: 'AES-GCM', iv: iv(p.c) }, ses.in, un(p.d));
@@ -210,7 +221,7 @@
         ws.onclose = () => {
           clearInterval(beat);
           if (dead) return;
-          m.textContent = 'Reconnecting…';
+          setControls(false, 'Reconnecting… Wait before typing.');
           ses = null;
           setTimeout(connect, 1500);
         };
